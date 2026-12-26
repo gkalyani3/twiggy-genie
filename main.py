@@ -1,8 +1,9 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 import api
 import auth
+import genie
 from mcp_server import mcp, mcp_app
 from seed import seed
 
@@ -18,6 +19,7 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan)
 app.include_router(auth.router)
 app.include_router(api.router)
+app.include_router(genie.router)
 app.router.routes.extend(mcp_app.routes)  # /mcp
 
 
@@ -33,4 +35,4 @@ async def mcp_auth(request: Request, call_next):
 
 @app.get("/")
 def home():
-    return {"message": "Twiggy Genie is running"}
+    return FileResponse("static/index.html")

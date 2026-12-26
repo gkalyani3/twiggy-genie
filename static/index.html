@@ -1,0 +1,95 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twiggy Genie</title>
+<style>
+[hidden]{display:none!important}
+body{font-family:system-ui;max-width:900px;margin:auto;padding:12px}
+input,select,button{padding:8px;margin:3px}
+#app{display:flex;gap:12px;flex-wrap:wrap}
+#left{flex:2;min-width:280px}#right{flex:1;min-width:220px;background:#fff6ee;padding:10px}
+#log{height:60vh;overflow:auto;border:1px solid #ddd;padding:8px;white-space:pre-wrap}
+.me{text-align:right;color:#c45500}.tool{color:#777;font-size:12px}
+</style>
+<h2>Twiggy Genie</h2>
+<div id="auth">
+  <input id="email" placeholder="email"> <input id="password" type="password" placeholder="password (8+)"><br>
+  <button onclick="enter('login')">Login</button><hr>
+  <b>New user:</b> fill email, password and below<br>
+  <input id="address" placeholder="address">
+  <select id="city"><option>Bengaluru<option>Mumbai<option>Delhi<option>Hyderabad<option>Chennai<option>Pune</select>
+  <select id="diet"><option>veg<option>jain<option>eggetarian<option>nonveg</select>
+  <input id="allergens" placeholder="allergens: peanut,dairy">
+  <input id="budget" type="number" value="500">
+  <button onclick="enter('signup')">Sign up</button>
+</div>
+<div id="app" hidden>
+  <div id="left">
+    <div id="log"></div>
+    <input id="msg" placeholder="spicy food under 300" size="40" onkeydown="if(event.key==='Enter')send()">
+    <button onclick="send()">Send</button>
+    <button onclick="localStorage.clear();location.reload()">Logout</button>
+  </div>
+  <div id="right"><b>Live cart</b><div id="cart">Empty</div></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+let token = localStorage.getItem('token'), busy = false;
+const auth = () => ({'Content-Type':'application/json', Authorization:'Bearer ' + token});
+
+function add(text, cls) {
+  const p = document.createElement('div');
+  p.className = cls || ''; p.textContent = text;
+  $('log').append(p); $('log').scrollTop = $('log').scrollHeight;
+}
+function showCart(c) {
+  if (!c) return;
+  $('cart').textContent = c.items.length ? '' : 'Empty';
+  for (const i of c.items) {
+    const d = document.createElement('p');
+    d.textContent = `${i.quantity} x ${i.name} (${i.restaurant}) ₹${i.price * i.quantity}`;
+    $('cart').append(d);
+  }
+  if (c.items.length) $('cart').append(`Total ₹${c.total} · ${c.eta_minutes} min`);
+}
+async function start() {
+  const r = await fetch('/api/cart', {headers: auth()});
+  if (!r.ok) return localStorage.clear();
+  $('auth').hidden = true; $('app').hidden = false; showCart(await r.json());
+}
+async function enter(kind) {
+  const body = {email:$('email').value, password:$('password').value};
+  if (kind === 'signup') Object.assign(body, {address:$('address').value, city:$('city').value,
+    diet:$('diet').value, budget:+$('budget').value,
+    allergens:$('allergens').value.split(',').map(a => a.trim().toLowerCase()).filter(Boolean)});
+  const r = await fetch('/api/' + kind, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  const data = await r.json();
+  if (!r.ok) return alert(typeof data.detail === 'string' ? data.detail : 'Check the details');
+  token = data.token; localStorage.setItem('token', token); start();
+}
+async function send() {
+  const message = $('msg').value.trim();
+  if (!message || busy) return;
+  busy = true; $('msg').value = ''; add(message, 'me');
+  try {
+    const r = await fetch('/api/chat', {method:'POST', headers:auth(), body:JSON.stringify({message})});
+    if (!r.ok) throw new Error();
+    const reader = r.body.getReader(), dec = new TextDecoder();
+    let buf = '';
+    while (true) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, {stream:true});
+      const lines = buf.split('\n'); buf = lines.pop();
+      for (const line of lines) {
+        const e = JSON.parse(line);
+        if (e.type === 'tool') add(`🔧 ${e.name} ${JSON.stringify(e.args)}`, 'tool');
+        if (e.type === 'result') add(`${e.ok ? '✅' : '⛔ ' + e.text} ${e.name}`, 'tool');
+        if (e.type === 'reply') { add(e.text); showCart(e.cart); }
+      }
+    }
+  } catch { add('Something went wrong. Try again.'); }
+  busy = false;
+}
+if (token) start();
+</script>

@@ -72,7 +72,7 @@ def run(ctx, fn, *args):
 @mcp.tool()
 def search_restaurants(ctx: Context, query: str = "", cuisine: str = "", max_price: int | None = None,
                        min_rating: float = 0, max_eta: int | None = None, min_spice: int = 1) -> SearchOut:
-    """Search dishes safe for this user. max_price is per item in rupees, max_eta in minutes, min_spice 1-5."""
+    """Search dishes safe for this user (diet and allergens already filtered). query is only a dish or restaurant name such as biryani; leave it empty otherwise. For spicy use min_spice=3. max_price is per item in rupees, max_eta in minutes."""    
     return run(ctx, service.search_restaurants, query, cuisine, max_price, min_rating, max_eta, min_spice)
 
 
