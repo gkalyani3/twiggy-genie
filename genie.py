@@ -39,9 +39,9 @@ async def llm(messages, tools):
     async with httpx2.AsyncClient(timeout=60) as http:
         for attempt in range(3):
             r = await http.post(f"{url}/chat/completions", json=body, headers={"Authorization": f"Bearer {key}"})
-            if r.status_code != 429:
+            if r.status_code not in (400, 429):
                 break
-            await asyncio.sleep(15)  # free tier rate limit
+            await asyncio.sleep(min(float(r.headers.get("retry-after", 15)) + 1, 60))
     r.raise_for_status()
     return r.json()["choices"][0]["message"]
 
