@@ -62,7 +62,7 @@ Use the token as `Authorization: Bearer <token>` on `/mcp`. You can get one from
 
 | M2 Commerce API and order simulator | Done |
 
-| M3 MCP server, 8 tools | Done, tested with the MCP Python client |
+| M3 MCP server, 8 tools | Done, tested with the MCP Python client; MCP Inspector connects to the live link and lists all 8 |
 
 | M4 Genie agent | Done |
 
